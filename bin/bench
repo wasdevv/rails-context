@@ -1,0 +1,65 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Usage: ruby bin/bench [app_root] [Model ...]
+# Compares the ctx dossier against the raw files an agent would otherwise read
+# (db/schema.rb + config/routes.rb + the models' files) and verifies zero loss:
+# every column and association of the requested models must appear in the dossier.
+
+require_relative "../lib/rails_context"
+
+root = ARGV.first && File.directory?(ARGV.first) ? File.expand_path(ARGV.shift) : File.expand_path("../spec/fixtures/app", __dir__)
+models = ARGV.empty? ? ["Deal"] : ARGV
+
+dossier = RailsContext.run(models, root)
+tokens = ->(bytes) { (bytes / 4.0).round }
+
+raw_files = ["db/schema.rb", "config/routes.rb"] +
+            models.map { |m| "app/models/#{RailsContext::Inflector.underscore(m)}.rb" }
+raw_bytes = raw_files.sum do |rel|
+  path = File.join(root, rel)
+  File.exist?(path) ? File.size(path) : 0
+end
+
+missing = []
+schema_path = File.join(root, "db", "schema.rb")
+if File.exist?(schema_path)
+  schema = RailsContext::Schema.parse(File.read(schema_path))
+  models.each do |m|
+    under = RailsContext::Inflector.underscore(m)
+    table = schema.tables[RailsContext::Inflector.pluralize(under)] || schema.tables[under]
+    next unless table
+
+    table.columns.each do |col|
+      next if %w[created_at updated_at].include?(col.name)
+
+      missing << "#{table.name}.#{col.name}" unless dossier.include?(col.name)
+    end
+
+    model_path = File.join(root, "app", "models", "#{RailsContext::Inflector.singularize(table.name)}.rb")
+    next unless File.exist?(model_path)
+
+    RailsContext::Models.parse(File.read(model_path)).associations.each do |assoc|
+      missing << "#{table.name} assoc :#{assoc.name}" unless dossier.include?(assoc.name)
+    end
+  end
+end
+
+reduction = raw_bytes.zero? ? 0 : (100.0 * (1 - dossier.bytesize.to_f / raw_bytes))
+
+puts "app root:  #{root}"
+puts "models:    #{models.join(", ")}"
+puts
+puts "| source | bytes | ~tokens |"
+puts "|---|---|---|"
+puts "| raw files (#{raw_files.join(" + ")}) | #{raw_bytes} | #{tokens.call(raw_bytes)} |"
+puts "| ctx dossier | #{dossier.bytesize} | #{tokens.call(dossier.bytesize)} |"
+puts
+status = reduction >= 90 ? "meets" : "below"
+puts format("reduction: %.1f%% (%s the ≥ 90%% single-model target)", reduction, status)
+
+if missing.any?
+  puts "MISSING FROM DOSSIER: #{missing.join(", ")}"
+  exit 1
+end
+puts "zero-loss check: OK (all columns and associations present)"

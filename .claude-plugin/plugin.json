@@ -1,0 +1,13 @@
+{
+  "name": "rails-context",
+  "description": "Context engineering for Rails apps: /ctx injects a compact digest (schema columns, associations, routes) of just the models you name, instead of the agent reading schema.rb and model files whole.",
+  "version": "0.1.0",
+  "author": {
+    "name": "wasdevv",
+    "email": "o.u.f.acrazzy@gmail.com"
+  },
+  "homepage": "https://github.com/wasdevv/rails-context",
+  "repository": "https://github.com/wasdevv/rails-context",
+  "license": "MIT",
+  "keywords": ["rails", "context", "tokens", "schema", "skills", "ruby"]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "rails-context",
+  "owner": {
+    "name": "wasdevv"
+  },
+  "plugins": [
+    {
+      "name": "rails-context",
+      "source": "./",
+      "description": "Inject a compact, curated digest of your Rails app (columns, associations, routes) instead of letting the agent read schema.rb whole."
+    }
+  ]
+}
